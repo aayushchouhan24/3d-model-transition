@@ -13,15 +13,13 @@ const sizes = {
 let isAnimating = false, count = 0
 
 const mouse = new THREE.Vector2()
-let gyroValue = 0
 
 const scene = new THREE.Scene()
-// scene.fog = new THREE.Fog(new THREE.Color('#FFFFFF'), 1, 400)
 
 const clock = new THREE.Clock()
 
-const camera = new THREE.PerspectiveCamera(7, sizes.width / sizes.height, 0.01, 1000)
-camera.position.set(0, 2.5, 55)
+const camera = new THREE.PerspectiveCamera(39.6, sizes.width / sizes.height, 0.01, 1000)
+camera.position.set(0.315391, 1.7303, 5.05241)
 scene.add(camera)
 
 const ambientLight = new THREE.AmbientLight(0x404040)
@@ -33,33 +31,26 @@ draco.setDecoderConfig({ type: 'js' })
 draco.setDecoderPath('https://www.gstatic.com/draco/v1/decoders/')
 loader.setDRACOLoader(draco)
 
-const urls = ['/elephant.glb', '/giraf.glb', '/gorilla.glb'], colors = [0xac519c, 0x86573c, 0x474981]
-let groupPose = true, models = [], modelPose = urls.map(() => true)
+const urls = ['/html.glb', '/java.glb', '/python.glb'], colors0 = ["#86573c", "#474981", "#725187"]
+let groupPose = true, models = [], mixer = []
 
 const Group = new THREE.Group()
+const mat0 = new THREE.MeshStandardMaterial({ color: colors0[0] })
+const mat1 = new THREE.MeshStandardMaterial({ color: colors0[1] })
+mat0.dithering = true
+mat1.dithering = true
 
-const geometry = new THREE.PlaneGeometry(300, 100)
-const matcap = new THREE.TextureLoader().load('https://cdn.jsdelivr.net/gh/nidorx/matcaps@master/1024/2A2D21_555742_898974_6C745B.png')
-const mat0 = new THREE.MeshMatcapMaterial({
-  color: colors[0],
+
+const dirLight = new THREE.DirectionalLight(0xffffff, 1.0)
+scene.add(dirLight, new THREE.DirectionalLightHelper(dirLight, .5))
+
+loader.load('Backdrop.glb', (glb) => {
+  console.log(glb.scene.children[0])
+  glb.scene.children[0].material = mat0
+  glb.scene.children[1].material = mat1
+  Group.add(glb.scene)
 })
-const mat1 = new THREE.MeshMatcapMaterial({ color: colors[1], })
-const mat2 = new THREE.MeshMatcapMaterial({ color: colors[0], matcap, })
-const mat3 = new THREE.MeshMatcapMaterial({  color: colors[1], matcap,})
 
-const floorA = new THREE.Mesh(geometry, mat0)
-const floorB = new THREE.Mesh(geometry, mat1)
-floorA.rotation.x = -Math.PI / 2
-floorB.rotation.x = Math.PI / 2
-floorA.position.z = -10
-floorB.position.z = -10
-
-const wallA = new THREE.Mesh(geometry, mat2)
-const wallB = new THREE.Mesh(geometry, mat3)
-wallA.position.set(0, 50, -50)
-wallB.position.set(0, -50, -50)
-
-Group.add(wallA, wallB, floorA, floorB)
 
 urls.map((element, i) => loadMod(i, element))
 
@@ -68,7 +59,6 @@ document.querySelector('.back').addEventListener('click', () => count > 0 && ani
 
 function animate(back = false) {
   if (!isAnimating) {
-    console.log(groupPose ? 'flipped' : 'unflipped')
     const model = getModel(count)
     const model2 = getModel(count + 1)
     const model3 = getModel(count - 1)
@@ -103,6 +93,7 @@ function animate(back = false) {
       })
 
     } else {
+
       gsap.to(Group.rotation, {
         z: Group.rotation.z + Math.PI,
         ease: Power4.easeInOut,
@@ -124,13 +115,22 @@ function animate(back = false) {
   }
 
 }
+
 scene.add(Group)
+
 
 addEventListener('mousemove', (e) => {
   mouse.set(e.clientX / innerWidth, e.clientY / innerHeight)
 })
 
-const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true })
+const renderer = new THREE.WebGLRenderer({ precision: "highp", antialias: true })
+renderer.outputColorSpace = THREE.SRGBColorSpace
+renderer.toneMapping = THREE.ReinhardToneMapping
+renderer.toneMappingExposure = 2.3
+renderer.physicallyCorrectLights = true
+renderer.dithering = true
+renderer.gammaOutput = true
+renderer.gammaFactor = 1.2
 document.body.append(renderer.domElement)
 renderer.setSize(sizes.width, sizes.height)
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
@@ -156,8 +156,8 @@ function getModel(i) {
 }
 
 function setColor(i, back) {
-  const color = back ? colors[Math.floor(i - 1) % models.length] : colors[Math.floor(i + 1) % models.length]
-  groupPose ? mat1.color.setHex(color) && mat3.color.setHex(color) : mat0.color.setHex(color) && mat2.color.setHex(color)
+  const color0 = back ? colors0[Math.floor(i - 1) % models.length] : colors0[Math.floor(i + 1) % models.length]
+  groupPose ? mat1.color.set(color0) : mat0.color.set(color0)
 }
 
 function flipModel(model, unflip = false) {
@@ -168,6 +168,11 @@ function flipModel(model, unflip = false) {
 async function loadMod(i, url) {
   loader.load(url, (obj) => {
     models[i] = obj.scene
+    mixer[i] = new THREE.AnimationMixer(obj.scene)
+    obj.animations.forEach(animation => {
+      const action = mixer[i].clipAction(animation)
+      action.play()
+    })
     Group.add(obj.scene)
     obj.scene.visible = i === 0
   })
@@ -175,10 +180,14 @@ async function loadMod(i, url) {
 
 const loop = () => {
   Group.rotation.x = THREE.MathUtils.lerp(Group.rotation.x, mouse.y / 20, .02)
-  Group.rotation.y = THREE.MathUtils.lerp(Group.rotation.y, mouse.x / 2, .02)
+  Group.rotation.y = THREE.MathUtils.lerp(Group.rotation.y, mouse.x / 20, .02)
   Group.position.z = THREE.MathUtils.lerp(Group.rotation.x, (mouse.x - .5) * 10, .02)
-  camera.rotation.z = THREE.MathUtils.lerp(camera.rotation.z, gyroValue, .02)
 
+
+
+  if (mixer[0]) {
+    mixer[0].update(0.01) // Update the animation
+  }
 
   renderer.render(scene, camera)
   window.requestAnimationFrame(loop)
