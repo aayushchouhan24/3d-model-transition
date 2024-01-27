@@ -66,7 +66,7 @@ module.exports = {
   },
   plugins: plugins,
   devServer: {
-    host: 'local-ip',
+    host: 'localhost',
     port: 3000, 
     open: true,
     https: false,

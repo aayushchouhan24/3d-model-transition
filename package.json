@@ -20,12 +20,14 @@
         "mini-css-extract-plugin": "^2.7.6",
         "raw-loader": "^4.0.2",
         "terser-webpack-plugin": "^5.3.9",
-        "three": "^0.159.0",
+        "three": "^0.160.0",
         "webpack": "^5.89.0",
         "webpack-cli": "^5.1.4",
         "webpack-dev-server": "^4.15.1"
     },
     "dependencies": {
-        "gsap": "^3.12.4"
+        "gsap": "^3.12.4",
+        "postprocessing": "^7.0.0-alpha-1",
+        "three-bmfont-text": "^3.0.1"
     }
 }

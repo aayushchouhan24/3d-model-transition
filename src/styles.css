@@ -1,5 +1,7 @@
+* {
+    box-sizing: border-box;
+}
 
-* {box-sizing: border-box;}
 html,
 body {
     min-height: 100%;
@@ -8,19 +10,46 @@ body {
 }
 
 body {
-  overflow: hidden;
+    overflow: hidden;
     font-size: 1.4rem;
     text-rendering: optimizeLegibility;
 }
 
-body,ul,ol,dl {margin: 0;}
+body,
+ul,
+ol,
+dl {
+    margin: 0;
+}
 
 h1 {
     position: fixed;
     top: 50%;
     left: 50%;
-    transform: translate(-50%,-50%);
+    transform: translate(-50%, -50%);
     text-align: center;
     margin: 0;
     padding: 0;
+}
+
+img {
+    position: absolute;
+    object-fit: contain;
+    height: 100vh;
+
+}
+
+.desktop {
+    width: 100vw;
+    display: none;
+}
+
+@media only screen and (min-width: 1025px) {
+    .mobile {
+        display: none
+    }
+
+    .desktop {
+        display: block;
+    }
 }
