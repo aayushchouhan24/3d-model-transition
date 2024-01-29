@@ -2,12 +2,13 @@ import './styles.css'
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader'
+import { RGBELoader } from "three/examples/jsm/loaders/RGBELoader.js"
 import { FontLoader } from 'three/examples/jsm/loaders/FontLoader'
 import TouchTexture from './TouchTexture.js'
 import gsap from 'gsap'
 import { Expo, Power4, Power0, EasePack, ExpoScaleEase } from 'gsap/all'
 import GUI from 'lil-gui'
-// const dat = new GUI()
+const dat = new GUI()
 
 
 const isAndroid = /Mobi|Android/i.test(navigator.userAgent) && !window.MSStream
@@ -16,8 +17,7 @@ const isMobileDevice = isAndroid || isIOS
 
 const sizes = { width: window.innerWidth, height: window.innerHeight }
 
-const urls = ['/html/html.gltf', '/java/java.gltf', '/python.glb']
-const textures = ['/html/texture.jpg', '/java/texture.jpg', '/python.glb']
+const urls = ['html', 'java', 'python']
 
 const texts = ['DEVE\nLP\nMENT', 'CRE\nJAV\nDV', 'PR\nGM\nMING']
 
@@ -46,6 +46,24 @@ function init() {
   camera.position.set(0.315391, 1.7303, 6.05241)
   isMobileDevice && (camera.fov += 10)
   scene.add(camera)
+
+  // new RGBELoader().load('https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/blocky_photo_studio_1k.hdr', (texture) => {
+  //   texture.mapping = THREE.EquirectangularReflectionMapping
+  //   scene.environment = texture
+  // })
+
+  // const directionalLights = []
+
+  // for (let i = 0; i < 4; i++) {
+  //   const directionalLight = new THREE.DirectionalLight(0xffffff, 1) 
+  //   directionalLights.push(directionalLight)
+  //   scene.add(directionalLight,new THREE.DirectionalLightHelper(directionalLight,1))
+  // }
+
+  // directionalLights[0].position.set(-4.39,7.93,1.57)
+  // directionalLights[0].scale.set(1.7,1.7,1.7)
+  // directionalLights[0].rotation.set(-0.374442938,0.730455199,-0.160460335)
+
 
   manager = new THREE.LoadingManager()
 
@@ -211,18 +229,67 @@ async function loadMod(i, url) {
 
 function applyMaterial(object, i) {
 
-  const texture = new THREE.TextureLoader().load(textures[i])
+  const loader = new THREE.TextureLoader()
+  const texture = loader.load(urls[i] + '/texture.jpg')
   texture.flipY = false
   texture.colorSpace = THREE.SRGBColorSpace
-  const material = new THREE.MeshBasicMaterial({ map: texture})
+
+  var material
+
+  // if ((urls[i] == 'html')) {
+
+  //   const map = loader.load(urls[i] + '/map.png')
+  //   map.flipY = false
+  //   map.colorSpace = THREE.SRGBColorSpace
+  //   map.generateMipmaps = false
+  //   map.minFilter = THREE.NearestFilter
+  //   map.magFilter = THREE.NearestFilter
+
+  //   const roughnessMap = loader.load(urls[i] + '/roughness.png')
+  //   roughnessMap.flipY = false
+  //   roughnessMap.generateMipmaps = false
+  //   roughnessMap.minFilter = THREE.NearestFilter
+  //   roughnessMap.magFilter = THREE.NearestFilter
+  //   roughnessMap.colorSpace = THREE.SRGBColorSpace
+
+  //   const metalnessMap = loader.load(urls[i] + '/metalness.png')
+  //   metalnessMap.flipY = false
+  //   metalnessMap.colorSpace = THREE.SRGBColorSpace
+  //   metalnessMap.generateMipmaps = false
+  //   metalnessMap.minFilter = THREE.NearestFilter
+  //   metalnessMap.magFilter = THREE.NearestFilter
+
+  //   const normalMap = loader.load(urls[i] + '/normal.png')
+  //   normalMap.flipY = false
+  //   normalMap.generateMipmaps = false
+  //   normalMap.minFilter = THREE.NearestFilter
+  //   normalMap.magFilter = THREE.NearestFilter
+  //   normalMap.colorSpace = THREE.SRGBColorSpace
+
+  //   const displacementMap = loader.load(urls[i] + '/displacement.png')
+  //   displacementMap.flipY = false
+  //   displacementMap.colorSpace = THREE.SRGBColorSpace
+  //   displacementMap.generateMipmaps = false
+  //   displacementMap.minFilter = THREE.NearestFilter
+  //   displacementMap.magFilter = THREE.NearestFilter
+
+  //   material = new THREE.MeshPhysicalMaterial({
+  //     map,
+  //     roughnessMap,
+  //     metalnessMap,
+  //     displacementMap,
+  //     displacementScale: -0.005,
+  //     normalMap,
+  //     normalScale: new THREE.Vector2(1.07, 1.07),
+  //     metalness: 1,
+  //   })
+  //   dat.add(material, 'displacementScale').min(-.05).max(.05).step(0.00001)
+  // } else material = new THREE.MeshBasicMaterial({ map: texture })
+
+  material = new THREE.MeshBasicMaterial({ map: texture })
 
   object.traverse((child) => {
     objs[child.name] = child
-    if (child.name == 'wheel') {
-      dat.add(child.rotation, 'x')
-      dat.add(child.rotation, 'y')
-      dat.add(child.rotation, 'z')
-    }
     if (child.name.includes('gola')) {
       gsap.to(child.position, {
         y: Math.random() * 2 - 1,
@@ -367,7 +434,7 @@ function loadFont(txt) {
 }
 
 function loadModels() {
-  urls.map((element, i) => loadMod(i, element))
+  urls.map((element, i) => loadMod(i, element + '/model.glb'))
 }
 
 function loadBackdrop() {
@@ -376,6 +443,19 @@ function loadBackdrop() {
     glb.scene.children[1].material = mat1
     group.add(glb.scene)
   })
+  // loader.load('backdrop/lights.glb', (glb) => {
+  //   glb.scene.traverse((child) => {
+  //     if (child.isMesh) {
+  //       const directionalLight = new THREE.DirectionalLight(0xffffff, 1)
+  //       directionalLight.position.copy(child.position)
+  //       directionalLight.rotation.copy(child.rotation)
+  //       directionalLight.scale.copy(child.scale)
+  //       directionalLight.intensity = child.material.emissiveIntensity
+  //       scene.add(directionalLight)
+  //     }
+
+  //   })
+  // })
 }
 
 function requestGyro() {
