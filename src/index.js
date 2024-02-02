@@ -4,11 +4,16 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader'
 import { RGBELoader } from "three/examples/jsm/loaders/RGBELoader.js"
 import { FontLoader } from 'three/examples/jsm/loaders/FontLoader'
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js'
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js'
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js'
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js'
+import { SMAAPass } from 'three/examples/jsm/postprocessing/SMAAPass.js'
+
 import TouchTexture from './TouchTexture.js'
 import gsap from 'gsap'
-import { Expo, Power4, Power0, EasePack, ExpoScaleEase } from 'gsap/all'
+import { Expo, Power4, EasePack, ExpoScaleEase } from 'gsap/all'
 import GUI from 'lil-gui'
-const dat = new GUI()
 
 
 const isAndroid = /Mobi|Android/i.test(navigator.userAgent) && !window.MSStream
@@ -17,59 +22,39 @@ const isMobileDevice = isAndroid || isIOS
 
 const sizes = { width: window.innerWidth, height: window.innerHeight }
 
-const urls = ['html', 'java', 'python']
+const urls = ['html', 'java', 'python', 'react']
 
-const texts = ['DEVE\nLP\nMENT', 'CRE\nJAV\nDV', 'PR\nGM\nMING']
+const texts = ['DEVE\nLP\nMENT', 'CRE\nJAV\nDV', 'PR\nGM\nMING', 'RO\n\nT']
 
-const colors = ["#433126", "#212121", "#281B34"]
+const colors = ["#433126", "#212121", "#281B34", "#212121"]
 
-let isAnimating = true, count = 0, groupPose = true, models = [], mixer = []
+let isAnimating = true, count = 0, groupPose = true, models = [], mixer = [], speed = 2, delta = 0
+
 
 const mouse = new THREE.Vector2(), mouseR = new THREE.Vector2(), gyro = new THREE.Vector3(), clock = new THREE.Clock()
 
-var scene, camera, renderer, loader, fontLoader, mat0, mat1, group, manager, raycaster, matLite, textMesh, objs = {}, random = Array.from({ length: 100 }, () => Math.random() * 2 - 1)
-
-const modelMobilePosY = .4
-const modelMobileRotX = Math.PI / 12
-
+var scene, camera, renderer, loader, composer, fontLoader, mat0, mat1, group, manager, raycaster, matLite, textMesh, objs = {}, random = Array.from({ length: 100 }, () => Math.random() * 2 - 1)
 
 const touchTexture = new TouchTexture()
 
 touchTexture.initTexture()
 
 function init() {
-
   scene = new THREE.Scene()
   raycaster = new THREE.Raycaster()
 
   camera = new THREE.PerspectiveCamera(39.6, sizes.width / sizes.height, 0.01, 1000)
   camera.position.set(0.315391, 1.7303, 6.05241)
-  isMobileDevice && (camera.fov += 10)
   scene.add(camera)
 
-  // new RGBELoader().load('https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/blocky_photo_studio_1k.hdr', (texture) => {
-  //   texture.mapping = THREE.EquirectangularReflectionMapping
-  //   scene.environment = texture
-  // })
-
-  // const directionalLights = []
-
-  // for (let i = 0; i < 4; i++) {
-  //   const directionalLight = new THREE.DirectionalLight(0xffffff, 1) 
-  //   directionalLights.push(directionalLight)
-  //   scene.add(directionalLight,new THREE.DirectionalLightHelper(directionalLight,1))
-  // }
-
-  // directionalLights[0].position.set(-4.39,7.93,1.57)
-  // directionalLights[0].scale.set(1.7,1.7,1.7)
-  // directionalLights[0].rotation.set(-0.374442938,0.730455199,-0.160460335)
-
+  new RGBELoader().load('https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/blocky_photo_studio_1k.hdr', (texture) => {
+    texture.mapping = THREE.EquirectangularReflectionMapping
+    scene.environment = texture
+  })
 
   manager = new THREE.LoadingManager()
 
   fontLoader = new FontLoader()
-
-  // !isMobileDevice && generateOverlay()
 
   loader = new GLTFLoader(manager)
   const draco = new DRACOLoader(manager)
@@ -88,15 +73,16 @@ function init() {
   group = new THREE.Group()
   scene.add(group)
 
-  renderer = new THREE.WebGL1Renderer({ precision: "highp", antialias: true })
+  renderer = new THREE.WebGLRenderer({ precision: "highp", antialias: true, dithering: true })
   renderer.outputColorSpace = THREE.SRGBColorSpace
   renderer.toneMapping = THREE.ReinhardToneMapping
   renderer.toneMappingExposure = .65
   renderer.physicallyCorrectLights = true
-  renderer.dithering = true
   document.body.append(renderer.domElement)
   renderer.setSize(sizes.width, sizes.height)
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
+
+  postprocessing()
 
   fit()
 
@@ -110,14 +96,46 @@ function init() {
 }
 
 function eventListeners() {
-  document.querySelector('.desktop').addEventListener('click', () => animate(false))
-  document.querySelector('.mobile').addEventListener('click', () => animate(false))
+  document.querySelector('.go').addEventListener('click', () => animate(false))
 
   window.addEventListener('resize', fit)
 
   addEventListener('mousemove', setMouse)
 
   window.DeviceMotionEvent && window.addEventListener('devicemotion', setGyro)
+
+}
+
+function postprocessing() {
+
+  const renderTarget = new THREE.WebGLRenderTarget(sizes.width, sizes.height, {
+    samples: 8,
+    type: THREE.HalfFloatType,
+    minFilter: THREE.LinearFilter,
+    magFilter: THREE.LinearFilter,
+    format: THREE.RGBAFormat
+  })
+
+  const renderScene = new RenderPass(scene, camera)
+  composer = new EffectComposer(renderer, renderTarget)
+
+
+  const bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 1.5, 0.4, 0.85)
+  bloomPass.threshold = 1
+  bloomPass.strength = .2
+  bloomPass.radius = -.4
+
+  const outputPass = new OutputPass()
+
+  if (renderer.getPixelRatio() === 1 && !renderer.capabilities.isWebGL2) {
+    const smaaPass = new SMAAPass()
+    composer.addPass(smaaPass)
+  }
+
+  composer.addPass(renderScene)
+  composer.addPass(bloomPass)
+  composer.addPass(outputPass)
+
 
 }
 
@@ -132,7 +150,7 @@ function animate(back = false, auto = false, duration = 4) {
 
     setColor(count, back)
     if (duration < 1) isAnimating = true
-    else animateText(count)
+    else if (!isMobileDevice) animateText(count)
 
     gsap.to(model.rotation, {
       y: (groupPose ? Math.PI : - Math.PI) * 2,
@@ -149,10 +167,10 @@ function animate(back = false, auto = false, duration = 4) {
           groupPose ? flipModel(model3) : flipModel(model3, true)
         },
         onComplete: () => {
-          isAnimating = false
           model.visible = false
           groupPose = !groupPose
           count--
+          if (isMobileDevice) isAnimating = false
         },
       })
 
@@ -167,10 +185,10 @@ function animate(back = false, auto = false, duration = 4) {
           groupPose ? flipModel(model2) : flipModel(model2, true)
         },
         onComplete: () => {
-          isAnimating = false
           model.visible = false
           groupPose = !groupPose
           count++
+          if (isMobileDevice) isAnimating = false
         },
       })
     }
@@ -187,6 +205,10 @@ function fit() {
   camera.updateProjectionMatrix()
   renderer.setSize(sizes.width, sizes.height)
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
+  composer.setSize(sizes.width, sizes.height)
+  composer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
+
+
 }
 
 function getModel(i) {
@@ -202,26 +224,19 @@ function setColor(i, back) {
 function flipModel(model, unflip = false) {
   model.rotation.z = unflip ? 0 : Math.PI
   model.position.y = unflip ? 0.01 : -0.01
-  if (isMobileDevice) {
-    model.position.y = unflip ? modelMobilePosY : -modelMobilePosY
-    model.rotation.x = unflip ? modelMobileRotX : -modelMobileRotX
-  }
 }
 
 async function loadMod(i, url) {
   loader.load(url, (obj) => {
     models[i] = obj.scene
     mixer[i] = new THREE.AnimationMixer(obj.scene)
-    if (isMobileDevice) {
-      obj.scene.position.y = modelMobilePosY
-      obj.scene.rotateX(modelMobileRotX)
-    }
 
     applyMaterial(obj.scene, i)
     obj.animations.forEach(animation => {
       const action = mixer[i].clipAction(animation)
       action.play()
     })
+
     group.add(obj.scene)
     obj.scene.visible = i === 0
   })
@@ -290,6 +305,7 @@ function applyMaterial(object, i) {
 
   object.traverse((child) => {
     objs[child.name] = child
+
     if (child.name.includes('gola')) {
       gsap.to(child.position, {
         y: Math.random() * 2 - 1,
@@ -303,7 +319,28 @@ function applyMaterial(object, i) {
         yoyo: true
       })
     }
-    if (child.isMesh) child.material = material
+
+
+    if (child.isMesh && (!child.name.includes('react2') && !child.name.includes('logoR'))) child.material = material
+
+    if (child.isMesh && child.name.includes('react2')) {
+      if (!child.name.includes('react223')) {
+        child.material.emissiveIntensity = -.8
+        child.material.color = child.material.emissive
+      }
+    }
+
+    if (child.name == 'glasscube') {
+      const material = new THREE.MeshPhysicalMaterial({
+        color: 0xffffff,
+        transmission: 1,
+        roughness: 0.1,
+        ior: 1.1,
+        thickness: 0.7,
+      })
+      child.material = material
+    }
+
   })
 }
 
@@ -333,7 +370,7 @@ function generateWater() {
     varying vec2 vUv;
 
     void main() {
-      gl_FragColor =vec4(0.0, 0.0, 0.0, .1);
+      gl_FragColor =vec4(0.0, 0.0, 0.0, .2);
     }
   `,
   })
@@ -348,27 +385,30 @@ function sceneLoader() {
     // animate(false, true, .2)
     gsap.to(loading.position, {
       z: -6,
-      duration: 3,
+      duration: 2,
       ease: Expo.easeInOut,
       onStart: () => {
-        loading.position.z = 0.6
-        setTimeout(() => loadFont(texts[0]), 1700)
+        loading.position.z = 0.5
+        setTimeout(() => loadFont(texts[0]), 1800)
       },
       onComplete: () => {
         scene.remove(loading)
+        if (isMobileDevice) isAnimating = false
       }
     })
   }
 }
 
 function animateText(i) {
-  const plane = new THREE.Mesh(new THREE.PlaneGeometry(6, 4), groupPose ? mat0 : mat1)
-  plane.position.set(3, 5, -2.9)
+  isAnimating = true
+
+  const plane = new THREE.Mesh(new THREE.PlaneGeometry(9, 4), groupPose ? mat0 : mat1)
+  plane.position.set(3, 5.5, -4.9)
   scene.add(plane)
 
   if (!(texts.length === 0) && textMesh) {
     gsap.to(textMesh.position, {
-      y: 5,
+      y: 6,
       duration: 1.7,
       ease: Power4.easeInOut,
       onComplete: () => {
@@ -379,19 +419,6 @@ function animateText(i) {
       }
     })
   }
-}
-
-function generateOverlay() {
-  fontLoader.load('stretch.json', function (font) {
-    const mat = new THREE.MeshBasicMaterial({ color: new THREE.Color(100, 100, 100) })
-    const mat2 = new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 1, 1), transparent: true, opacity: .5 })
-    const a = createText('SHERYIANS COING\nSCL', .04, font, mat, [-3.29, 3.66, 0])
-    const b = createText('WEB\nEVE\nPMENT', .05, font, mat, [-0.31, 1.58, 5])
-    const c = createText('01/03       SHERYIANS EXPERIENCE', .04, font, mat, [-1.978, 1.461, 2.2])
-    const d = createText('S  H  E  R  Y  I   A  N  S    E  X  P  E  R  I  E  C  E', .04, font, mat2, [3.9, 2.8, -0.22], [0, 0, -Math.PI / 2])
-    const e = createText('01/03', .04, font, mat2, [-4.38, 2, -1.5], [0, 0, Math.PI / 2])
-    scene.add(a, b, c, d, e)
-  })
 }
 
 function createText(text, size, font, mat, position, rotation) {
@@ -405,10 +432,10 @@ function loadFont(txt) {
   if (!isMobileDevice)
     fontLoader.load('stretch.json', function (font) {
       let i = { v: 0 }
-      const geometry = new THREE.ShapeGeometry(font.generateShapes('', .65))
+      const geometry = new THREE.ShapeGeometry(font.generateShapes('', .75))
       textMesh = new THREE.Mesh(geometry, matLite)
       textMesh.scale.y = 1
-      textMesh.position.set(1.2, 2.3, -3)
+      textMesh.position.set(1.8, 2.5, -5)
 
       scene.add(textMesh)
 
@@ -423,10 +450,10 @@ function loadFont(txt) {
         onUpdate: () => {
           isAnimating = true
           textMesh.geometry.dispose()
-          textMesh.geometry = new THREE.ShapeGeometry(font.generateShapes(txt.substring(0, Math.floor(i.v)) + (blink && i.v != txt.length ? '|' : ''), 0.65))
+          textMesh.geometry = new THREE.ShapeGeometry(font.generateShapes(txt.substring(0, Math.floor(i.v)) + (blink && i.v != txt.length ? '|' : ''), .75))
         },
         onComplete: () => {
-          isAnimating = false
+          setTimeout(() => isAnimating = false, 1000)
           clearInterval(intervalId)
         }
       })
@@ -434,7 +461,9 @@ function loadFont(txt) {
 }
 
 function loadModels() {
-  urls.map((element, i) => loadMod(i, element + '/model.glb'))
+  if (!isMobileDevice) urls.map((element, i) => loadMod(i, element + '/model.glb'))
+  else urls.map((element, i) => loadMod(i, element + '/mobile/model.glb'))
+
 }
 
 function loadBackdrop() {
@@ -443,19 +472,19 @@ function loadBackdrop() {
     glb.scene.children[1].material = mat1
     group.add(glb.scene)
   })
-  // loader.load('backdrop/lights.glb', (glb) => {
-  //   glb.scene.traverse((child) => {
-  //     if (child.isMesh) {
-  //       const directionalLight = new THREE.DirectionalLight(0xffffff, 1)
-  //       directionalLight.position.copy(child.position)
-  //       directionalLight.rotation.copy(child.rotation)
-  //       directionalLight.scale.copy(child.scale)
-  //       directionalLight.intensity = child.material.emissiveIntensity
-  //       scene.add(directionalLight)
-  //     }
+  loader.load('backdrop/lights.glb', (glb) => {
+    glb.scene.traverse((child) => {
+      if (child.isMesh) {
+        const directionalLight = new THREE.DirectionalLight(0xffffff, 1)
+        directionalLight.position.copy(child.position)
+        directionalLight.rotation.copy(child.rotation)
+        directionalLight.scale.copy(child.scale)
+        directionalLight.intensity = child.material.emissiveIntensity
+        scene.add(directionalLight)
+      }
 
-  //   })
-  // })
+    })
+  })
 }
 
 function requestGyro() {
@@ -464,9 +493,9 @@ function requestGyro() {
 }
 
 function setGyro(event) {
-  gyro.x = Math.min(Math.max(event.accelerationIncludingGravity.x, -.5), .5)
+  gyro.x = Math.min(Math.max(event.accelerationIncludingGravity.x, -.3), .3)
   gyro.y = Math.min(Math.max(event.accelerationIncludingGravity.x, -5), 5) * (isIOS ? -1 : 1)
-  gyro.z = Math.min(Math.max(event.accelerationIncludingGravity.y, 0), 10)
+  gyro.z = Math.min(Math.max(event.accelerationIncludingGravity.y, 0), 5)
 }
 
 function setMouse(e) {
@@ -499,23 +528,25 @@ function interactiveMovements() {
 
   } else {
     //Rotating Scene on x gyro Movement at y axis
-    group.rotation.y = THREE.MathUtils.lerp(group.rotation.y, -gyro.x / 2, .02)
+    group.rotation.y = THREE.MathUtils.lerp(group.rotation.y, -gyro.x / 4, .02)
 
     //Moving Scene on x gyro Movement at z axis 
-    group.position.z = THREE.MathUtils.lerp(group.position.z, Math.abs(gyro.y) / 4, .03)
+    group.position.z = THREE.MathUtils.lerp(group.position.z, Math.abs(gyro.y) / 6, .03)
 
     //Rotating Scene on y gyro Movement at x axis
-    group.rotation.x = THREE.MathUtils.lerp(group.rotation.x, convertRange(gyro.z, 0, 10, -1, 1) / 8, .05)
+    group.rotation.x = THREE.MathUtils.lerp(group.rotation.x, convertRange(gyro.z, 0, 10, -1, 1) / 10, .05)
 
     //Moving Scene on y gyro Movement at y axis
-    group.position.y = THREE.MathUtils.lerp(group.position.y, convertRange(gyro.z, 0, 10, -1, 1) / 4, .05)
-
-    //Rotating Camera on y gyro Movement at x axis
-    camera.rotation.x = THREE.MathUtils.lerp(camera.rotation.x, convertRange(gyro.z, 0, 10, 0, 1) / 20, .04)
+    group.position.y = THREE.MathUtils.lerp(group.position.y, convertRange(gyro.z, 0, 10, -1, 1) / 6, .05)
 
   }
 
-  if (objs)
+  if (objs) {
+    if (objs.reactlogo)
+      objs.reactlogo.rotation.y -= delta
+    if (objs.react2)
+      objs.react2.rotation.y -= delta
+    
     Object.keys(objs).forEach((key, i) => {
       if (key.includes('itemsR')) {
         const val = Math.floor(Math.abs(random[i]) * 2) + 1
@@ -530,19 +561,15 @@ function interactiveMovements() {
         }
       }
 
-      if (key == 'gun') {
+      if (key == 'gun' && !isMobileDevice) {
         objs[key].rotation.z = THREE.MathUtils.lerp(objs[key].rotation.z, convertRange(mouse.x, 0, 1, -Math.PI / 22, Math.PI / 22), .04)
       }
-      if (key == 'cards') {
+      if (key == 'cards' && !isMobileDevice) {
         objs[key].rotation.x = THREE.MathUtils.lerp(objs[key].rotation.x, convertRange(mouse.x, 0, 1, -.5, -.4), .04)
       }
-      if (key == 'react') {
-        objs[key].rotation.y -= clock.getDelta()
-        objs[key].rotation.z -= clock.getDelta()
-      }
-
 
     })
+  }
 }
 
 function onMouseMove(e) {
@@ -568,11 +595,15 @@ const renderLoop = () => {
   touchTexture.update()
 
   window.requestAnimationFrame(renderLoop)
+  delta = clock.getDelta()
+
 
   interactiveMovements()
   playAnimations()
 
-  renderer.render(scene, camera)
+  // renderer.render(scene, camera)
+  composer.render()
+
 }
 
 init()
