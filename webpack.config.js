@@ -20,7 +20,7 @@ if (fs.existsSync(publicDirectory) && fs.readdirSync(publicDirectory).length > 0
   plugins.push(
     new CopyWebpackPlugin({
       patterns: [
-        { from: 'public', to: '' },
+        { from: 'public', to: '', globOptions: { ignore: ['**/htmlRusted/**'] } }, // unused rusted PBR maps (28 MB)
       ],
     })
   )
